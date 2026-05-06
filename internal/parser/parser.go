@@ -5,21 +5,32 @@ import (
 	"strconv"
 )
 
-func SkipTrash(raw []byte, pos int) int {
+func Trim(raw []byte, pos int) int {
 	for pos < len(raw) && (raw[pos] == '\n' ||
-		raw[pos] == '\r' || raw[pos] == '\t' || raw[pos] == ' ') {
+		raw[pos] == '\r' || raw[pos] == '\t' || raw[pos] == ' ') { // regexp
 		pos++
 	}
 	return pos
 }
 
 func ParseSession(raw []byte) ([]SessionEntry, error) {
-	pos := 0
+	pos := Trim(raw, 0)
 	var entries []SessionEntry
 	for pos < len(raw) {
-		pos = SkipTrash(raw, pos)
+		pos = Trim(raw, pos)
 		if pos == len(raw) {
 			break
+		}
+		sess, newPos, err := ParseEntry(raw, pos)
+		if err != nil {
+			return nil, err
+		}
+		pos = newPos
+
+		entries = append(entries, sess)
+
+		if raw[pos] == ';' && pos < len(raw) {
+			pos++
 		}
 
 	}
@@ -27,41 +38,66 @@ func ParseSession(raw []byte) ([]SessionEntry, error) {
 }
 
 func ParseEntry(data []byte, pos int) (SessionEntry, int, error) {
-	var entry SessionEntry
-	for pos < len(data) {
-		if data[pos] == '|' {
-			return entry, pos, nil
+	var pair SessionEntry
+	for i := pos; i < len(data); i++ {
+		if data[i] == '|' {
+			pair.Key = string(data[pos:i])
+			pos = i + 1
+			var err error
+			pair.Value, pos, err = ParseValue(data, pos)
+			if err != nil {
+				return SessionEntry{}, pos, err
+			}
+			return pair, pos, nil
 		}
-		entry.Key += string(data[pos])
 	}
-	return entry, pos, fmt.Errorf("Uncorrect format (| not found)")
+	return pair, pos, fmt.Errorf("invalid format |")
 }
 
 func ParseValue(data []byte, pos int) (SessionValue, int, error) {
-	str_len_value := ""
-	var DELETE SessionValue // for compiling
+	var pair SessionValue
 	switch data[pos] {
 	case 's':
-		var value StringValue
-		pos++
-		if data[pos] == ':' {
-			pos++
-			for data[pos] != ':' && pos < len(data) {
-				str_len_value += string(data[pos])
-				pos++
-			}
-		}
-		len_value, err := strconv.Atoi(str_len_value)
-		if err != nil {
-			return value, pos, fmt.Errorf("Uncorrect format with len_value")
-		}
-		pos++
-		value.value = string(data[pos : pos+len_value-2])
-		pos += len_value - 2
-		if data[pos] != '"' && pos < len(data)-1 && data[pos+1] == ';' {
-			return value, pos, fmt.Errorf("Uncorrect format with ;")
-		}
-		return value, pos, nil
+		return StringHandler(data, pos)
 	}
-	return DELETE, pos, nil // FC
+	return pair, pos, fmt.Errorf("invalid session value")
+}
+
+func FindLen(data []byte, pos int) (int, int, error) {
+	for i := pos; i < len(data); i++ {
+		if data[i] == ':' {
+			length, err := strconv.Atoi(string(data[pos:i]))
+			return length, i + 1, err
+		}
+	}
+	return 0, pos, fmt.Errorf("invalid len")
+}
+
+func StringHandler(data []byte, pos int) (StringValue, int, error) { //ключ|тип:длина:знач;
+	pos++
+	if pos >= len(data) || data[pos] != ':' {
+		return StringValue{}, 0, fmt.Errorf("invalid format")
+	}
+	pos++
+
+	length, pos, err := FindLen(data, pos)
+	if err != nil {
+		return StringValue{}, 0, err
+	}
+	if data[pos] != '"' {
+		return StringValue{}, 0, fmt.Errorf("invalid format with first \"")
+	}
+	pos++
+
+	var str StringValue
+	str.value = string(data[pos : pos+length])
+	pos += length
+	if data[pos] != '"' {
+		return StringValue{}, 0, fmt.Errorf("invalid format with second\"")
+	}
+	pos++
+	if data[pos] != ';' {
+		return StringValue{}, 0, fmt.Errorf("invalid format with ; ")
+	}
+	return str, pos, nil
 }
