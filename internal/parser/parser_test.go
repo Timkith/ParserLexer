@@ -58,3 +58,29 @@ func TestStringHandler(t *testing.T) {
 		})
 	}
 }
+
+func TestIntHandler(t *testing.T) {
+	tests := []struct {
+		raw      []byte
+		position int
+		expected int64
+	}{
+		{[]byte("i:123123;"), 0, 123123},
+		{[]byte("i:-321;"), 0, -321},
+		{[]byte("i:0;"), 0, 0},
+	}
+	for _, test := range tests {
+		t.Run("IntHandler", func(t *testing.T) {
+			resValue, resPos, err := IntHandler(test.raw, test.position)
+			if err != nil {
+				t.Errorf("IntHandler fail 1")
+			}
+			if resPos != len(test.raw)-1 {
+				t.Errorf("IntHandler fail 2")
+			}
+			if resValue.value != test.expected {
+				t.Errorf("IntHandler fail 3")
+			}
+		})
+	}
+}

@@ -99,5 +99,28 @@ func StringHandler(data []byte, pos int) (StringValue, int, error) { //ключ|
 	if data[pos] != ';' {
 		return StringValue{}, 0, fmt.Errorf("invalid format with ; ")
 	}
+	pos++
 	return str, pos, nil
+}
+
+func IntHandler(data []byte, pos int) (IntValue, int, error) { // i:123123;
+	pos++
+	if pos >= len(data) || data[pos] != ':' {
+		return IntValue{}, 0, fmt.Errorf("invalid format with :")
+	}
+	pos++
+	for i := pos; i < len(data); i++ {
+		if data[i] == ';' {
+			str_value := string(data[pos:i])
+			int_value, err := strconv.Atoi(str_value)
+			if err != nil {
+				return IntValue{}, 0, err
+			}
+			var result IntValue
+			result.value = int64(int_value)
+			pos = i
+			return result, pos, nil
+		}
+	}
+	return IntValue{}, 0, fmt.Errorf("invalid format")
 }
