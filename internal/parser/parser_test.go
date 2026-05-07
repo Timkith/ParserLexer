@@ -84,3 +84,55 @@ func TestIntHandler(t *testing.T) {
 		})
 	}
 }
+
+func TestFloatHandler(t *testing.T) {
+	tests := []struct {
+		raw      []byte
+		position int
+		expected float64
+	}{
+		{[]byte("d:12.3123;"), 0, 12.3123},
+		{[]byte("d:-3.21;"), 0, -3.21},
+		{[]byte("d:0.0;"), 0, 0.0},
+	}
+	for _, test := range tests {
+		t.Run("IntHandler", func(t *testing.T) {
+			resValue, resPos, err := FloatHandler(test.raw, test.position)
+			if err != nil {
+				t.Errorf("FloatHandler fail 1")
+			}
+			if resPos != len(test.raw)-1 {
+				t.Errorf("FloatHandler fail 2")
+			}
+			if resValue.value != test.expected {
+				t.Errorf("FloatHandler fail 3")
+			}
+		})
+	}
+}
+
+func TestBoolHandler(t *testing.T) {
+	tests := []struct {
+		raw      []byte
+		position int
+		expected bool
+	}{
+		{[]byte("b:1;"), 0, true},
+		{[]byte("b:0;"), 0, false},
+	}
+	for _, test := range tests {
+		t.Run("IntHandler", func(t *testing.T) {
+			resValue, resPos, err := BoolHandler(test.raw, test.position)
+			if err != nil {
+				t.Errorf("FloatHandler fail 1")
+			}
+			if resPos != len(test.raw)-1 {
+				fmt.Println(resPos)
+				t.Errorf("FloatHandler fail 2")
+			}
+			if resValue.value != test.expected {
+				t.Errorf("FloatHandler fail 3")
+			}
+		})
+	}
+}

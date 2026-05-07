@@ -134,15 +134,47 @@ func FloatHandler(data []byte, pos int) (FloatValue, int, error) {
 	for i := pos; i < len(data); i++ {
 		if data[i] == ';' {
 			strValue := string(data[pos:i])
-			floatValue, err := strconv.Atoi(strValue)
+			floatValue, err := strconv.ParseFloat(strValue, 64)
 			if err != nil {
 				return FloatValue{}, 0, err
 			}
 			var result FloatValue
-			result.value = float64(floatValue)
+			result.value = floatValue
 			pos = i
 			return result, pos, nil
 		}
 	}
 	return FloatValue{}, 0, fmt.Errorf("invalid format")
+}
+
+func BoolHandler(data []byte, pos int) (BoolValue, int, error) {
+	pos++
+	if pos >= len(data) || data[pos] != ':' {
+		return BoolValue{}, 0, fmt.Errorf("invalid format with : ")
+	}
+	pos++
+	for i := pos; i < len(data); i++ {
+		if data[i] == ';' {
+			boolValue := string(data[pos:i])
+			var result BoolValue
+			pos = i
+			if boolValue == "1" {
+				result.value = true
+			} else if boolValue == "0" {
+				result.value = false
+			} else {
+				return BoolValue{}, 0, fmt.Errorf("invalid format with value")
+			}
+			return result, pos, nil
+		}
+	}
+	return BoolValue{}, 0, fmt.Errorf("invalid format")
+}
+
+func NullHandler(data []byte, pos int) (NullValue, int, error) {
+	pos++
+	if data[pos] != ';' {
+		return NullValue{}, 0, fmt.Errorf("invalid format")
+	}
+	return NullValue{}, pos, nil
 }
