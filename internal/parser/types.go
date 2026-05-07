@@ -25,9 +25,9 @@ type BoolValue struct{ value bool }
 
 func (BoolValue) isSessionValue() {}
 
-type DoubleValue struct{ value float64 }
+type FloatValue struct{ value float64 }
 
-func (DoubleValue) isSessionValue() {}
+func (FloatValue) isSessionValue() {}
 
 type NullValue struct{}
 

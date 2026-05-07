@@ -111,16 +111,38 @@ func IntHandler(data []byte, pos int) (IntValue, int, error) { // i:123123;
 	pos++
 	for i := pos; i < len(data); i++ {
 		if data[i] == ';' {
-			str_value := string(data[pos:i])
-			int_value, err := strconv.Atoi(str_value)
+			strValue := string(data[pos:i])
+			intValue, err := strconv.Atoi(strValue)
 			if err != nil {
 				return IntValue{}, 0, err
 			}
 			var result IntValue
-			result.value = int64(int_value)
+			result.value = int64(intValue)
 			pos = i
 			return result, pos, nil
 		}
 	}
 	return IntValue{}, 0, fmt.Errorf("invalid format")
+}
+
+func FloatHandler(data []byte, pos int) (FloatValue, int, error) {
+	pos++
+	if pos >= len(data) || data[pos] != ':' {
+		return FloatValue{}, 0, fmt.Errorf("invalid format with : ")
+	}
+	pos++
+	for i := pos; i < len(data); i++ {
+		if data[i] == ';' {
+			strValue := string(data[pos:i])
+			floatValue, err := strconv.Atoi(strValue)
+			if err != nil {
+				return FloatValue{}, 0, err
+			}
+			var result FloatValue
+			result.value = float64(floatValue)
+			pos = i
+			return result, pos, nil
+		}
+	}
+	return FloatValue{}, 0, fmt.Errorf("invalid format")
 }
