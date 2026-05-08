@@ -59,6 +59,18 @@ func ParseValue(data []byte, pos int) (SessionValue, int, error) {
 	switch data[pos] {
 	case 's':
 		return StringHandler(data, pos)
+	case 'i':
+		return IntHandler(data, pos)
+	case 'd':
+		return FloatHandler(data, pos)
+	case 'b':
+		return BoolHandler(data, pos)
+	case 'N':
+		return NullHandler(data, pos)
+	case 'a':
+		return ArrayHandler(data, pos)
+		//case 'O':
+		//	return ObjectHandler(data, pos)
 	}
 	return pair, pos, fmt.Errorf("invalid session value")
 }
@@ -177,4 +189,37 @@ func NullHandler(data []byte, pos int) (NullValue, int, error) {
 		return NullValue{}, 0, fmt.Errorf("invalid format")
 	}
 	return NullValue{}, pos, nil
+}
+
+func ArrayHandler(data []byte, pos int) (ArrayValue, int, error) { //a:{...} -полная задница по тестированию
+	pos++
+	if pos >= len(data) || data[pos] != ':' {
+		return ArrayValue{}, 0, fmt.Errorf("invalid format")
+	}
+	pos++
+	_, pos, err := FindLen(data, pos) // возмоно здесь понадобится length
+	if err != nil {
+		return ArrayValue{}, 0, err
+	}
+	if data[pos] != '{' {
+		return ArrayValue{}, 0, fmt.Errorf("invalid format with {")
+	}
+	pos++
+	var EndArrayIndex int
+	for i := pos; i < len(data); i++ {
+		if data[i] == '}' {
+			EndArrayIndex = i
+			break
+		}
+	}
+	var arr ArrayValue
+	arr.value, err = ParseSession(data[pos:EndArrayIndex])
+	if err != nil {
+		return ArrayValue{}, 0, err
+	}
+	pos++
+	if pos >= len(data) || data[pos] != ';' {
+		return ArrayValue{}, 0, fmt.Errorf("invalid format with ; ")
+	}
+	return arr, pos, nil
 }
