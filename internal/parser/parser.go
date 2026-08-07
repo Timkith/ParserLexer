@@ -197,7 +197,7 @@ func ArrayHandler(data []byte, pos int) (ArrayValue, int, error) { //a:{...} -п
 		return ArrayValue{}, 0, fmt.Errorf("invalid format")
 	}
 	pos++
-	_, pos, err := FindLen(data, pos) // возмоно здесь понадобится length
+	_, pos, err := FindLen(data, pos) // возможно здесь понадобится length
 	if err != nil {
 		return ArrayValue{}, 0, err
 	}

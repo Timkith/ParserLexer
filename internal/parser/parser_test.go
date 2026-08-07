@@ -5,6 +5,17 @@ import (
 	"testing"
 )
 
+func TestParseValue(t *testing.T) {
+	tests := []struct {
+		raw      []byte
+		pos      int
+		expected SessionValue
+	}{
+		{[]byte("s"), 0, SessionValue},
+		{[]byte()},
+	}
+}
+
 func TestFindLen(t *testing.T) {
 	tests := []struct {
 		raw      []byte
@@ -132,6 +143,62 @@ func TestBoolHandler(t *testing.T) {
 			}
 			if resValue.value != test.expected {
 				t.Errorf("FloatHandler fail 3")
+			}
+		})
+	}
+}
+
+//func TestMakeVectorSE(t *testing.T) {
+//	arr := []SessionValue{NewBoolValue(true), NewStringValue("cat"), NewIntValue(0), NewFloatValue(0),
+//		NewFloatValue(1.23), NewNullValue()}
+//	if GetBoolValue(BoolValue(arr[0])) != true {
+//		t.Errorf("GetBoolValue fail")
+//	}
+//}
+
+func TestArrayHandler(t *testing.T) {
+	tests := []struct {
+		raw      []byte
+		position int
+		expected []SessionEntry
+	}{
+		{
+			raw:      []byte(`a:2:{i:1;s:30:"PHP code tester Sandbox Online";}`),
+			position: 0,
+			expected: []SessionEntry{
+				{Key: "1", Value: NewStringValue("PHP code tester Sandbox Online")},
+			},
+		},
+		{
+			raw:      []byte(`a:0:{}`),
+			position: 0,
+			expected: []SessionEntry{},
+		},
+		{
+			raw:      []byte(`a:1:{i:0;a:1:{s:3:"foo";N;}}`),
+			position: 0,
+			expected: []SessionEntry{
+				{
+					Key: "0",
+					Value: NewArrayValue([]SessionEntry{
+						{Key: "foo", Value: NewNullValue()},
+					}),
+				},
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run("ArrayHandler", func(t *testing.T) {
+			resValue, resPos, err := ArrayHandler(test.raw, test.position)
+			if err != nil {
+				t.Errorf("ArrayHandler fail 1")
+			}
+			if resPos != len(test.raw)-1 {
+				fmt.Println(resPos)
+				t.Errorf("ArrayHandler fail 2")
+			}
+			if !CompareSESlices(resValue.value, test.expected) {
+				t.Errorf("ArrayHandler fail 3")
 			}
 		})
 	}
