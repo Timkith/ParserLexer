@@ -111,7 +111,6 @@ func StringHandler(data []byte, pos int) (StringValue, int, error) { //ключ|
 	if data[pos] != ';' {
 		return StringValue{}, 0, fmt.Errorf("invalid format with ; ")
 	}
-	pos++
 	return str, pos, nil
 }
 

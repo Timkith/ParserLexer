@@ -9,6 +9,10 @@ type SessionEntry struct {
 	Value SessionValue
 }
 
+//func NewSessionEntry(key string, value SessionValue) SessionEntry {
+//	return SessionEntry{key, value}
+//}
+
 func CompareSE(FirstSE, SecondSE SessionEntry) bool {
 	return FirstSE.Key != SecondSE.Key || FirstSE.Value != SecondSE.Value
 }
@@ -23,10 +27,6 @@ func CompareSESlices(FirstSESlice []SessionEntry, SecondSESlice []SessionEntry) 
 		}
 	}
 	return true
-}
-
-func NewSessionEntry(key string, value SessionValue) *SessionEntry {
-	return &SessionEntry{key, value}
 }
 
 type StringValue struct{ value string }

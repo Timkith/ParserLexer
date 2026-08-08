@@ -11,8 +11,29 @@ func TestParseValue(t *testing.T) {
 		pos      int
 		expected SessionValue
 	}{
-		{[]byte("s"), 0, SessionValue},
-		{[]byte()},
+		{[]byte("s:3:\"cat\";"), 0, NewStringValue("cat")},
+		{[]byte("i:-321;"), 0, NewIntValue(-321)},
+		{[]byte("d:12.3123;"), 0, NewFloatValue(12.3123)},
+		{[]byte("b:1;"), 0, NewBoolValue(true)},
+		//{[]byte("N;")}, 0, NewNullValue()}, не пон, какая-то бурда
+		//{[]byte(`a:2:{i:1;s:30:"PHP code tester Sandbox Online";}`), 0, NewArrayValue([]SessionEntry{
+		//	NewSessionEntry("1", NewStringValue("PHP code tester Sandbox Online")),
+		//})}, пока не затэщу остальные, не раскоммичу
+	}
+	for _, test := range tests {
+		t.Run("ParseValue", func(t *testing.T) {
+			resValue, resPos, err := ParseValue(test.raw, test.pos)
+			if err != nil {
+				t.Errorf("ParseValue(%q, %d): %v", test.raw, test.pos, err)
+			}
+			if resPos != len(test.raw)-1 {
+				t.Errorf("%d != %d", resPos, len(test.raw)-1)
+			}
+
+			if resValue != test.expected {
+				t.Errorf("%d != %d", resValue, test.expected)
+			}
+		})
 	}
 }
 
@@ -147,14 +168,6 @@ func TestBoolHandler(t *testing.T) {
 		})
 	}
 }
-
-//func TestMakeVectorSE(t *testing.T) {
-//	arr := []SessionValue{NewBoolValue(true), NewStringValue("cat"), NewIntValue(0), NewFloatValue(0),
-//		NewFloatValue(1.23), NewNullValue()}
-//	if GetBoolValue(BoolValue(arr[0])) != true {
-//		t.Errorf("GetBoolValue fail")
-//	}
-//}
 
 func TestArrayHandler(t *testing.T) {
 	tests := []struct {
