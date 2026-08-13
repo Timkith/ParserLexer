@@ -29,11 +29,12 @@ func ParseSession(raw []byte) ([]SessionEntry, error) {
 
 		entries = append(entries, sess)
 
-		if raw[pos] == ';' && pos < len(raw) {
+		if pos < len(raw) && raw[pos] == ';' {
 			pos++
+			pos = Trim(raw, pos)
 		}
-
 	}
+
 	return entries, nil
 }
 
@@ -85,8 +86,9 @@ func FindLen(data []byte, pos int) (int, int, error) {
 	return 0, pos, fmt.Errorf("invalid len")
 }
 
-func StringHandler(data []byte, pos int) (StringValue, int, error) { //ключ|тип:длина:знач;
-	pos++
+func StringHandler(data []byte, pos int) (StringValue, int, error) {
+
+	pos++ // skip 's'
 	if pos >= len(data) || data[pos] != ':' {
 		return StringValue{}, 0, fmt.Errorf("invalid format")
 	}
@@ -96,6 +98,7 @@ func StringHandler(data []byte, pos int) (StringValue, int, error) { //ключ|
 	if err != nil {
 		return StringValue{}, 0, err
 	}
+
 	if data[pos] != '"' {
 		return StringValue{}, 0, fmt.Errorf("invalid format with first \"")
 	}
@@ -104,6 +107,7 @@ func StringHandler(data []byte, pos int) (StringValue, int, error) { //ключ|
 	var str StringValue
 	str.value = string(data[pos : pos+length])
 	pos += length
+
 	if data[pos] != '"' {
 		return StringValue{}, 0, fmt.Errorf("invalid format with second\"")
 	}
@@ -111,6 +115,7 @@ func StringHandler(data []byte, pos int) (StringValue, int, error) { //ключ|
 	if data[pos] != ';' {
 		return StringValue{}, 0, fmt.Errorf("invalid format with ; ")
 	}
+
 	return str, pos, nil
 }
 
@@ -130,6 +135,9 @@ func IntHandler(data []byte, pos int) (IntValue, int, error) { // i:123123;
 			var result IntValue
 			result.value = int64(intValue)
 			pos = i
+			if data[pos] != ';' {
+				return IntValue{}, 0, fmt.Errorf("invalid format with ;")
+			}
 			return result, pos, nil
 		}
 	}
@@ -183,6 +191,9 @@ func BoolHandler(data []byte, pos int) (BoolValue, int, error) {
 }
 
 func NullHandler(data []byte, pos int) (NullValue, int, error) {
+	if pos >= len(data) || data[pos] != 'N' {
+		return NullValue{}, 0, fmt.Errorf("expected N")
+	}
 	pos++
 	if data[pos] != ';' {
 		return NullValue{}, 0, fmt.Errorf("invalid format")
@@ -190,35 +201,68 @@ func NullHandler(data []byte, pos int) (NullValue, int, error) {
 	return NullValue{}, pos, nil
 }
 
-func ArrayHandler(data []byte, pos int) (ArrayValue, int, error) { //a:{...} -полная задница по тестированию
+func ArrayHandler(data []byte, pos int) (ArrayValue, int, error) {
 	pos++
 	if pos >= len(data) || data[pos] != ':' {
 		return ArrayValue{}, 0, fmt.Errorf("invalid format")
 	}
 	pos++
-	_, pos, err := FindLen(data, pos) // возможно здесь понадобится length
+
+	length, pos, err := FindLen(data, pos)
 	if err != nil {
 		return ArrayValue{}, 0, err
 	}
-	if data[pos] != '{' {
+
+	if pos >= len(data) || data[pos] != '{' {
 		return ArrayValue{}, 0, fmt.Errorf("invalid format with {")
 	}
 	pos++
-	var EndArrayIndex int
-	for i := pos; i < len(data); i++ {
-		if data[i] == '}' {
-			EndArrayIndex = i
+
+	isKey := true
+	var currentPair SessionEntry
+	var result ArrayValue
+
+	for i := 0; i < length*2 && pos < len(data); i++ {
+		pos = Trim(data, pos)
+		if pos >= len(data) {
 			break
 		}
+
+		current, newPos, err := ParseValue(data, pos)
+		if err != nil {
+			return ArrayValue{}, 0, err
+		}
+
+		pos = newPos
+
+		if pos < len(data) && data[pos] == ';' {
+			pos++
+		} else if pos < len(data) && data[pos] == '}' {
+			pos++
+			if pos < len(data) && data[pos] == ';' {
+				pos++
+			}
+		}
+
+		if isKey {
+			currentPair.Key = fmt.Sprint(GetValueFromSV(current))
+			isKey = false
+		} else {
+			currentPair.Value = current
+			result.value = append(result.value, currentPair)
+			currentPair = SessionEntry{}
+			isKey = true
+		}
 	}
-	var arr ArrayValue
-	arr.value, err = ParseSession(data[pos:EndArrayIndex])
-	if err != nil {
-		return ArrayValue{}, 0, err
+
+	pos = Trim(data, pos)
+	if pos >= len(data) {
+		return ArrayValue{}, 0, fmt.Errorf("unexpected end of data")
 	}
-	pos++
-	if pos >= len(data) || data[pos] != ';' {
-		return ArrayValue{}, 0, fmt.Errorf("invalid format with ; ")
+
+	if data[pos] != '}' {
+		return ArrayValue{}, 0, fmt.Errorf("invalid format }, got '%c' at pos %d", data[pos], pos)
 	}
-	return arr, pos, nil
+
+	return result, pos, nil
 }

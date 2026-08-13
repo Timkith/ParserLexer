@@ -2,8 +2,114 @@ package parser
 
 import (
 	"fmt"
+	"reflect"
 	"testing"
 )
+
+func TestParseSession(t *testing.T) {
+	tests := []struct {
+		name     string
+		raw      []byte
+		expected []SessionEntry
+		wantErr  bool
+	}{
+		{
+			name: "Базовый случай",
+			raw:  []byte("counter|i:1;id|i:105;"),
+			expected: []SessionEntry{
+				NewSessionEntry("counter", NewIntValue(1)),
+				NewSessionEntry("id", NewIntValue(105)),
+			},
+			wantErr: false,
+		},
+		{
+			name:     "Пустая строка",
+			raw:      []byte(""),
+			expected: nil,
+			wantErr:  false,
+		},
+		{
+			name:     "Строка только из пробелов",
+			raw:      []byte("   \n\t  "),
+			expected: nil,
+			wantErr:  false,
+		},
+		{
+			name: "Пробелы между записями и в начале или в конце",
+			raw:  []byte("  counter|i:1;   id|i:105;  "),
+			expected: []SessionEntry{
+				NewSessionEntry("counter", NewIntValue(1)),
+				NewSessionEntry("id", NewIntValue(105)),
+			},
+			wantErr: false,
+		},
+		{
+			name:     "Отсутствие точки с запятой в самом конце",
+			raw:      []byte("counter|i:1;id|i:105"),
+			expected: nil,
+			wantErr:  true,
+		},
+		{
+			name:     "Ошибка парсинга некорректной записи",
+			raw:      []byte("counter|i:1;broken_entry_without_value;id|i:105"),
+			expected: nil,
+			wantErr:  true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseSession(tt.raw)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("ParseSession() error = %v, wantErr %v", err, tt.wantErr)
+				return
+			}
+			if !reflect.DeepEqual(got, tt.expected) {
+				t.Errorf("ParseSession() got = %v, want %v", got, tt.expected)
+			}
+		})
+	}
+}
+
+func TestParseEntry(t *testing.T) {
+	tests := []struct {
+		raw      []byte
+		pos      int
+		expected SessionEntry
+	}{
+		{[]byte("counter|i:1;"), 0, NewSessionEntry("counter", NewIntValue(1))},
+		{[]byte("id|i:105;"), 0, NewSessionEntry("id", NewIntValue(105))},
+		{[]byte("name|s:5:\"Alice\";"), 0, NewSessionEntry("name", NewStringValue("Alice"))},
+		{[]byte("active|b:1;"), 0, NewSessionEntry("active", NewBoolValue(true))},
+		{[]byte("deleted_at|N;"), 0, NewSessionEntry("deleted_at", NewNullValue())},
+		//{
+		//	[]byte("user|a:2:{s:2:\"id\";i:42;s:4:\"role\";s:5:\"admin\";}"),
+		//	0,
+		//	NewSessionEntry("user", NewArrayValue([]SessionEntry{NewSessionEntry("id", NewIntValue(42)), сначала проверить ArrayHandler
+		//		NewSessionEntry("role", NewStringValue("admin"))})),
+		//},
+		{
+			[]byte("pipe_test|s:15:\"value|with|pipe\";"),
+			0,
+			NewSessionEntry("pipe_test", NewStringValue("value|with|pipe")),
+		},
+	}
+	for _, test := range tests {
+		t.Run("ParseEntry", func(t *testing.T) {
+			resValue, resPos, err := ParseEntry(test.raw, test.pos)
+			if err != nil {
+				t.Errorf("ParseValue(%q, %d): %v", test.raw, test.pos, err)
+			}
+			if resPos != len(test.raw)-1 {
+				t.Errorf("%d != %d", resPos, len(test.raw)-1)
+			}
+
+			if resValue != test.expected {
+				t.Errorf("%d != %d", resValue.Value, test.expected.Value)
+			}
+		})
+	}
+}
 
 func TestParseValue(t *testing.T) {
 	tests := []struct {
@@ -176,7 +282,7 @@ func TestArrayHandler(t *testing.T) {
 		expected []SessionEntry
 	}{
 		{
-			raw:      []byte(`a:2:{i:1;s:30:"PHP code tester Sandbox Online";}`),
+			raw:      []byte(`a:1:{i:1;s:30:"PHP code tester Sandbox Online";}`),
 			position: 0,
 			expected: []SessionEntry{
 				{Key: "1", Value: NewStringValue("PHP code tester Sandbox Online")},
@@ -204,10 +310,10 @@ func TestArrayHandler(t *testing.T) {
 		t.Run("ArrayHandler", func(t *testing.T) {
 			resValue, resPos, err := ArrayHandler(test.raw, test.position)
 			if err != nil {
+				fmt.Println(err)
 				t.Errorf("ArrayHandler fail 1")
 			}
 			if resPos != len(test.raw)-1 {
-				fmt.Println(resPos)
 				t.Errorf("ArrayHandler fail 2")
 			}
 			if !CompareSESlices(resValue.value, test.expected) {
