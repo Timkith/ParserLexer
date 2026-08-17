@@ -82,12 +82,12 @@ func TestParseEntry(t *testing.T) {
 		{[]byte("name|s:5:\"Alice\";"), 0, NewSessionEntry("name", NewStringValue("Alice"))},
 		{[]byte("active|b:1;"), 0, NewSessionEntry("active", NewBoolValue(true))},
 		{[]byte("deleted_at|N;"), 0, NewSessionEntry("deleted_at", NewNullValue())},
-		//{
-		//	[]byte("user|a:2:{s:2:\"id\";i:42;s:4:\"role\";s:5:\"admin\";}"),
-		//	0,
-		//	NewSessionEntry("user", NewArrayValue([]SessionEntry{NewSessionEntry("id", NewIntValue(42)), сначала проверить ArrayHandler
-		//		NewSessionEntry("role", NewStringValue("admin"))})),
-		//},
+		{
+			[]byte("user|a:2:{s:2:\"id\";i:42;s:4:\"role\";s:5:\"admin\";}"),
+			0,
+			NewSessionEntry("user", NewArrayValue([]SessionEntry{NewSessionEntry("id", NewIntValue(42)),
+				NewSessionEntry("role", NewStringValue("admin"))})),
+		},
 		{
 			[]byte("pipe_test|s:15:\"value|with|pipe\";"),
 			0,
@@ -104,7 +104,7 @@ func TestParseEntry(t *testing.T) {
 				t.Errorf("%d != %d", resPos, len(test.raw)-1)
 			}
 
-			if resValue != test.expected {
+			if !CompareSE(resValue, test.expected) {
 				t.Errorf("%d != %d", resValue.Value, test.expected.Value)
 			}
 		})
@@ -121,10 +121,10 @@ func TestParseValue(t *testing.T) {
 		{[]byte("i:-321;"), 0, NewIntValue(-321)},
 		{[]byte("d:12.3123;"), 0, NewFloatValue(12.3123)},
 		{[]byte("b:1;"), 0, NewBoolValue(true)},
-		//{[]byte("N;")}, 0, NewNullValue()}, не пон, какая-то бурда
-		//{[]byte(`a:2:{i:1;s:30:"PHP code tester Sandbox Online";}`), 0, NewArrayValue([]SessionEntry{
-		//	NewSessionEntry("1", NewStringValue("PHP code tester Sandbox Online")),
-		//})}, пока не затэщу остальные, не раскоммичу
+		{[]byte("N;"), 0, NewNullValue()},
+		{[]byte("a:1:{i:1;s:30:\"PHP code tester Sandbox Online\";}"), 0, NewArrayValue([]SessionEntry{
+			NewSessionEntry("1", NewStringValue("PHP code tester Sandbox Online")),
+		})},
 	}
 	for _, test := range tests {
 		t.Run("ParseValue", func(t *testing.T) {
@@ -136,8 +136,8 @@ func TestParseValue(t *testing.T) {
 				t.Errorf("%d != %d", resPos, len(test.raw)-1)
 			}
 
-			if resValue != test.expected {
-				t.Errorf("%d != %d", resValue, test.expected)
+			if !CompareSV(resValue, test.expected) {
+				t.Errorf("Values are not equal: got %v, want %v", resValue, test.expected)
 			}
 		})
 	}
